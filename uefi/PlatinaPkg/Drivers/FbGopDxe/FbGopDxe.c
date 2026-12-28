@@ -10,9 +10,9 @@
 #include <Library/MemoryAllocationLib.h>
 #include <Library/UefiBootServicesTableLib.h>
 
-#define FB_BASE    0x9D487000U
+#define FB_BASE    0x9D400000U
 #define FB_WIDTH   1080U
-#define FB_HEIGHT  1920U
+#define FB_HEIGHT  2280U
 
 typedef struct {
   VENDOR_DEVICE_PATH          Vendor;

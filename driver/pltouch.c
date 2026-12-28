@@ -347,18 +347,20 @@ static void reg_log_dword(const WCHAR *name, ULONG val) {
     reg_log_value(name, 4 /* REG_DWORD */, &val, sizeof(val));
 }
 
-/* ---- Sub-pixel HID logical coordinate space (4x = 0.25 px on 1080x1920 panel) ---- */
+/* ---- Sub-pixel HID logical coordinate space (4x = 0.25 px on 1080x2280 panel) ----
+ * O ecra do Windows e 1080x2280 (vem do GOP). O digitalizador tem de cobrir as 2280
+ * linhas todas, senao o Windows estica o toque e o fundo do ecra fica fora de alcance. */
 #define OP3_PANEL_WIDTH       1080U
-#define OP3_PANEL_HEIGHT      1920U
+#define OP3_PANEL_HEIGHT      2280U
 #define OP3_SUBPIXEL_SCALE    4U
 #define OP3_HID_WIDTH         (OP3_PANEL_WIDTH * OP3_SUBPIXEL_SCALE)   /* 4320 */
-#define OP3_HID_HEIGHT        (OP3_PANEL_HEIGHT * OP3_SUBPIXEL_SCALE)  /* 7680 */
+#define OP3_HID_HEIGHT        (OP3_PANEL_HEIGHT * OP3_SUBPIXEL_SCALE)  /* 9120 */
 #define OP3_HID_MAX_X         (OP3_HID_WIDTH - 1U)                     /* 4319 = 0x10DF */
-#define OP3_HID_MAX_Y         (OP3_HID_HEIGHT - 1U)                    /* 7679 = 0x1DFF */
+#define OP3_HID_MAX_Y         (OP3_HID_HEIGHT - 1U)                    /* 9119 = 0x239F */
 #define OP3_SUBPIXEL2X_MAX_X  ((OP3_PANEL_WIDTH * 2U) - 1U)            /* 2159 = 0x086F */
-#define OP3_SUBPIXEL2X_MAX_Y  ((OP3_PANEL_HEIGHT * 2U) - 1U)           /* 3839 = 0x0EFF */
+#define OP3_SUBPIXEL2X_MAX_Y  ((OP3_PANEL_HEIGHT * 2U) - 1U)           /* 4559 = 0x11CF */
 
-/* ---- Proven W10M HID Multi-Touch Report Descriptor (4x sub-pixel 4320x7680, 5.5" AMOLED) ----
+/* ---- Proven W10M HID Multi-Touch Report Descriptor (4x sub-pixel 4320x9120, 6.26" AMOLED) ----
  * Report ID 1 (10 bytes): [id=1, flags(tip|inrange), contact_id, x_lo, x_hi, y_lo, y_hi, scan_lo, scan_hi, count]
  * Report ID 2 (2 bytes, Feature): [id=2, max_contacts=10]
  */
@@ -393,8 +395,8 @@ static const UCHAR g_report_desc[] = {
     0x46, 0xAD, 0x02,   /*     Physical Maximum (685 = 6.85 cm) */
     0x81, 0x02,         /*     Input (Data, Var, Abs) */
     0x09, 0x31,         /*     Usage (Y) */
-    0x26, (UCHAR)(OP3_HID_MAX_Y & 0xFFU), (UCHAR)(OP3_HID_MAX_Y >> 8), /* Logical Maximum (7679) */
-    0x46, 0xC2, 0x04,   /*     Physical Maximum (1218 = 12.18 cm) */
+    0x26, (UCHAR)(OP3_HID_MAX_Y & 0xFFU), (UCHAR)(OP3_HID_MAX_Y >> 8), /* Logical Maximum (9119) */
+    0x46, 0xA7, 0x05,   /*     Physical Maximum (1447 = 14.47 cm) */
     0x81, 0x02,         /*     Input (Data, Var, Abs) */
     0xC0,               /*   End Collection */
     0x05, 0x0D,         /*   Usage Page (Digitizer) */
@@ -454,9 +456,11 @@ static const UCHAR g_key_desc[] = {
 #define REPORT_BYTES       10U
 #define IO_MOUSE_INCREMENT 6
 
-/* o Windows desenha nas linhas 128 a 2047 do ecra de 1080x2280 */
-#define WIN_TOP            128U
-#define WIN_HEIGHT         1920U
+/* o ecra do Windows e 1080x2280 inteiro; o toque cobre as 2280 linhas.
+ * (o uixmobile so pinta ate a linha 1919, deixando uma faixa preta em baixo, mas
+ *  o Windows faz o hit-test pela posicao no ecra, por isso o toque tem de ir ate 2280) */
+#define WIN_TOP            0U
+#define WIN_HEIGHT         2280U
 
 #define TLMM_PHYS(n)       (0x03900000ULL + 0x1000ULL * (n))
 /* PMIC pelo SPMI: so leituras, no canal de observacao */
@@ -817,12 +821,58 @@ static volatile ULONG *spmi_open(volatile ULONG *core, ULONG ppid) {
     return 0;
 }
 
+/* indice do canal (APID) de um PPID, para fixar no AML da bateria; 0x200 = nao achou */
+static ULONG spmi_apid(volatile ULONG *core, ULONG ppid) {
+    for (ULONG i = 0; i < 0x200U; ++i)
+        if (((core[0x200U + i] >> 8) & 0xFFFU) == ppid) return i;
+    return 0x200U;
+}
+
+/* SONDAGEM (so leitura): procurar a carga no fuel gauge do PM660 (fg-gen3).
+ * BATT_SOC base 0x4000 -> PPID 0x040: subtipo em +0x05, carga (MSOC) em +0x09 (0..255).
+ * BATT_INFO base 0x4100 -> PPID 0x041: VBATT LSB/MSB em +0xA0/+0xA1, mV = bruto * 0.12207.
+ * A base/SID vem do device tree; sondamos SID 0 e SID 1 para ver qual responde.
+ * Escreve FgSoc0/FgInf0/FgSoc1/FgInf1 no diagnostico. Cada metade e 16 bits para
+ * preservar o 0x100 que spmi_read devolve quando o canal nao existe. Nada e escrito no PMIC. */
+static void fg_probe(volatile ULONG *core) {
+    static const struct { const WCHAR *soc, *inf; ULONG psoc, pinf; } grp[2] = {
+        { L"FgSoc0", L"FgInf0", 0x040U, 0x041U },
+        { L"FgSoc1", L"FgInf1", 0x140U, 0x141U },
+    };
+    for (ULONG k = 0; k < 2U; ++k) {
+        volatile ULONG *soc = spmi_open(core, grp[k].psoc);
+        volatile ULONG *inf = spmi_open(core, grp[k].pinf);
+        reg_log_dword(grp[k].soc, (spmi_read(soc, 0x05) << 16) | spmi_read(soc, 0x09));
+        reg_log_dword(grp[k].inf, (spmi_read(inf, 0xA1) << 16) | spmi_read(inf, 0xA0));
+        if (soc) MmUnmapIoSpace((PVOID)soc, 0x1000U);
+        if (inf) MmUnmapIoSpace((PVOID)inf, 0x1000U);
+    }
+    /* indice do canal do fuel gauge, para fixar no AML: alto=0x040(carga), baixo=0x041(tensao) */
+    reg_log_dword(L"FgApid", (spmi_apid(core, 0x040U) << 16) | spmi_apid(core, 0x041U));
+}
+
+/* SONDAGEM USB (so leitura): confirmar que o controlador DWC3 do USB-C esta vivo
+ * e com relogio ligado antes de montar a stack de funcao. DWC3 em 0x0A800000.
+ * GSNPSID (offset 0xC120) deve ler ~0x5533xxxx se o controlador esta vivo.
+ * DSTS (0xC70C) mostra o estado/ligacao ao PC. So leituras; nada e escrito. */
+static void dwc3_probe(void) {
+    volatile ULONG *u = (volatile ULONG *)MmMapIoSpaceEx(0x0A800000ULL, 0x10000U, PAGE_READWRITE_NOCACHE);
+    if (!u) { reg_log_dword(L"UsbId", 0xDEAD0000U); return; }
+    reg_log_dword(L"UsbId",   u[0xC120U / 4U]);   /* GSNPSID: 0x5533.... = DWC3 vivo */
+    reg_log_dword(L"UsbGctl", u[0xC110U / 4U]);   /* GCTL */
+    reg_log_dword(L"UsbDcfg", u[0xC700U / 4U]);   /* DCFG: velocidade configurada */
+    reg_log_dword(L"UsbDsts", u[0xC70CU / 4U]);   /* DSTS: estado e ligacao */
+    MmUnmapIoSpace((PVOID)u, 0x10000U);
+}
+
 static void keys_start(PL_EXT *d) {
     volatile ULONG *core = (volatile ULONG *)MmMapIoSpaceEx(SPMI_CORE, 0x1000U, PAGE_READWRITE_NOCACHE);
     ULONG en;
+    dwc3_probe();                                           /* sondagem so-leitura do USB */
     if (core) {
         d->pon = spmi_open(core, PPID_PON);
         d->gpio7 = spmi_open(core, PPID_GPIO7);
+        fg_probe(core);                                     /* sondagem so-leitura da bateria */
         MmUnmapIoSpace((PVOID)core, 0x1000U);
     }
     en = spmi_read(d->gpio7, 0x46);

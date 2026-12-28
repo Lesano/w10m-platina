@@ -11,6 +11,6 @@ clang --target=thumbv7-pc-windows-msvc -mcpu=cortex-a15 -O2 -ffreestanding -fno-
   -fno-stack-protector -mno-implicit-float -Wall -Wextra -Werror -c pltouch.c -o "$T/pltouch.obj"
 "$LINK" /machine:arm /subsystem:native,10.00 /driver /entry:DriverEntry \
   /nodefaultlib /base:0x10000 /align:0x1000 /filealign:0x200 \
-  /tsaware:no /largeaddressaware /release /timestamp:1798431059 /out:pltouch.sys "$T/pltouch.obj" \
+  /tsaware:no /largeaddressaware /timestamp:1798431059 /out:pltouch.sys "$T/pltouch.obj" \
   "$T/ntoskrnl.lib" "$T/hal.lib" "$T/hidclass.lib"
 python3 gerar.py

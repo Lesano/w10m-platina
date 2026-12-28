@@ -8,12 +8,12 @@ Port experimental do Windows 10 Mobile ARM32 (imagem do HP Elite x3, 10.0.14393.
 |---|---|
 | UEFI ARM32 (EDK2) | Funciona |
 | Arranque pelo microSD até ao ecrã de boas-vindas | Funciona, estável |
-| Ecrã | 1080x1920, sem aceleração (faixas pretas em cima e em baixo) |
+| Ecrã | 1080x2280, sem aceleração (sem faixa em cima; fica uma faixa preta em baixo) |
 | Escala da interface (250%) | Funciona |
 | Toque (Novatek NT36672) | Funciona |
 | Botões de ligar e volume | Funcionam |
 | Mais do que 1 núcleo | Não: o firmware bloqueia nas chamadas PSCI |
-| Ecrã inteiro 1080x2280 | Por fazer |
+| Tirar a faixa preta de baixo | Por fazer: obriga a alterar o uixmobile.dll, que parte a assinatura |
 | Reinício, USB, Wi-Fi, som, gráfica, rede móvel | Por fazer |
 
 ## Avisos
