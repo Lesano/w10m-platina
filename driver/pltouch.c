@@ -821,12 +821,58 @@ static volatile ULONG *spmi_open(volatile ULONG *core, ULONG ppid) {
     return 0;
 }
 
+/* indice do canal (APID) de um PPID, para fixar no AML da bateria; 0x200 = nao achou */
+static ULONG spmi_apid(volatile ULONG *core, ULONG ppid) {
+    for (ULONG i = 0; i < 0x200U; ++i)
+        if (((core[0x200U + i] >> 8) & 0xFFFU) == ppid) return i;
+    return 0x200U;
+}
+
+/* SONDAGEM (so leitura): procurar a carga no fuel gauge do PM660 (fg-gen3).
+ * BATT_SOC base 0x4000 -> PPID 0x040: subtipo em +0x05, carga (MSOC) em +0x09 (0..255).
+ * BATT_INFO base 0x4100 -> PPID 0x041: VBATT LSB/MSB em +0xA0/+0xA1, mV = bruto * 0.12207.
+ * A base/SID vem do device tree; sondamos SID 0 e SID 1 para ver qual responde.
+ * Escreve FgSoc0/FgInf0/FgSoc1/FgInf1 no diagnostico. Cada metade e 16 bits para
+ * preservar o 0x100 que spmi_read devolve quando o canal nao existe. Nada e escrito no PMIC. */
+static void fg_probe(volatile ULONG *core) {
+    static const struct { const WCHAR *soc, *inf; ULONG psoc, pinf; } grp[2] = {
+        { L"FgSoc0", L"FgInf0", 0x040U, 0x041U },
+        { L"FgSoc1", L"FgInf1", 0x140U, 0x141U },
+    };
+    for (ULONG k = 0; k < 2U; ++k) {
+        volatile ULONG *soc = spmi_open(core, grp[k].psoc);
+        volatile ULONG *inf = spmi_open(core, grp[k].pinf);
+        reg_log_dword(grp[k].soc, (spmi_read(soc, 0x05) << 16) | spmi_read(soc, 0x09));
+        reg_log_dword(grp[k].inf, (spmi_read(inf, 0xA1) << 16) | spmi_read(inf, 0xA0));
+        if (soc) MmUnmapIoSpace((PVOID)soc, 0x1000U);
+        if (inf) MmUnmapIoSpace((PVOID)inf, 0x1000U);
+    }
+    /* indice do canal do fuel gauge, para fixar no AML: alto=0x040(carga), baixo=0x041(tensao) */
+    reg_log_dword(L"FgApid", (spmi_apid(core, 0x040U) << 16) | spmi_apid(core, 0x041U));
+}
+
+/* SONDAGEM USB (so leitura): confirmar que o controlador DWC3 do USB-C esta vivo
+ * e com relogio ligado antes de montar a stack de funcao. DWC3 em 0x0A800000.
+ * GSNPSID (offset 0xC120) deve ler ~0x5533xxxx se o controlador esta vivo.
+ * DSTS (0xC70C) mostra o estado/ligacao ao PC. So leituras; nada e escrito. */
+static void dwc3_probe(void) {
+    volatile ULONG *u = (volatile ULONG *)MmMapIoSpaceEx(0x0A800000ULL, 0x10000U, PAGE_READWRITE_NOCACHE);
+    if (!u) { reg_log_dword(L"UsbId", 0xDEAD0000U); return; }
+    reg_log_dword(L"UsbId",   u[0xC120U / 4U]);   /* GSNPSID: 0x5533.... = DWC3 vivo */
+    reg_log_dword(L"UsbGctl", u[0xC110U / 4U]);   /* GCTL */
+    reg_log_dword(L"UsbDcfg", u[0xC700U / 4U]);   /* DCFG: velocidade configurada */
+    reg_log_dword(L"UsbDsts", u[0xC70CU / 4U]);   /* DSTS: estado e ligacao */
+    MmUnmapIoSpace((PVOID)u, 0x10000U);
+}
+
 static void keys_start(PL_EXT *d) {
     volatile ULONG *core = (volatile ULONG *)MmMapIoSpaceEx(SPMI_CORE, 0x1000U, PAGE_READWRITE_NOCACHE);
     ULONG en;
+    dwc3_probe();                                           /* sondagem so-leitura do USB */
     if (core) {
         d->pon = spmi_open(core, PPID_PON);
         d->gpio7 = spmi_open(core, PPID_GPIO7);
+        fg_probe(core);                                     /* sondagem so-leitura da bateria */
         MmUnmapIoSpace((PVOID)core, 0x1000U);
     }
     en = spmi_read(d->gpio7, 0x46);
