@@ -1,0 +1,26 @@
+[Defines]
+  INF_VERSION    = 1.30
+  BASE_NAME      = PlatinaAcpiDxe
+  FILE_GUID      = c4a1f8e2-5b37-4d19-a6c0-8e2d7f315b94
+  MODULE_TYPE    = DXE_DRIVER
+  VERSION_STRING = 1.0
+  ENTRY_POINT    = PlatinaAcpiEntry
+
+[Sources]
+  PlatinaAcpiDxe.c
+
+[Packages]
+  MdePkg/MdePkg.dec
+
+[LibraryClasses]
+  UefiDriverEntryPoint
+  UefiBootServicesTableLib
+  BaseLib
+  BaseMemoryLib
+  DebugLib
+
+[Protocols]
+  gEfiAcpiTableProtocolGuid
+
+[Depex]
+  gEfiAcpiTableProtocolGuid

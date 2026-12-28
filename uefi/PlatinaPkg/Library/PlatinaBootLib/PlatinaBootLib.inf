@@ -1,0 +1,37 @@
+[Defines]
+  INF_VERSION    = 1.30
+  BASE_NAME      = PlatinaBootLib
+  FILE_GUID      = 3d8f1b62-47a9-4c05-8e1d-b09a2f6c7d15
+  MODULE_TYPE    = DXE_DRIVER
+  VERSION_STRING = 1.0
+  LIBRARY_CLASS  = PlatformBootManagerLib|DXE_DRIVER
+
+[Sources]
+  PlatinaBoot.c
+
+[Packages]
+  MdePkg/MdePkg.dec
+  MdeModulePkg/MdeModulePkg.dec
+
+[LibraryClasses]
+  BaseLib
+  CacheMaintenanceLib
+  BaseMemoryLib
+  DebugLib
+  DevicePathLib
+  IoLib
+  DxeServicesTableLib
+  MemoryAllocationLib
+  UefiBootManagerLib
+  UefiBootServicesTableLib
+  UefiLib
+
+[Guids]
+  gEfiVirtualDiskGuid
+  gEfiEndOfDxeEventGroupGuid
+
+[Protocols]
+  gEfiDevicePathProtocolGuid
+  gEfiBlockIoProtocolGuid
+  gEfiSimpleFileSystemProtocolGuid
+  gEfiGraphicsOutputProtocolGuid

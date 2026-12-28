@@ -1,0 +1,34 @@
+# Nunca publicar: ficheiros da Microsoft, firmware e dados unicos do telemovel
+*.ffu
+*.wim
+*.img
+*.bin
+*.dtb
+*.exe
+*.dll
+*.sys
+*.efi
+*.cat
+*.mui
+*.pdb
+*.lst
+res1080/
+backup-platina/
+backup*/
+modemst*
+fsg*
+fsc*
+persist*
+SYSTEM
+SOFTWARE
+BCD
+
+# compilacao
+*.o
+*.elf
+*.map
+*.tar.gz
+*.zip
+__pycache__/
+.claude/settings.local.json
+CLAUDE.local.md

@@ -1,0 +1,14 @@
+[Defines]
+  INF_VERSION    = 1.30
+  BASE_NAME      = FbSerialPortLib
+  FILE_GUID      = 6b0f3c0e-2c3b-4a55-9d0e-4b9a3c0d1e21
+  MODULE_TYPE    = BASE
+  VERSION_STRING = 1.0
+  LIBRARY_CLASS  = SerialPortLib
+
+[Sources]
+  FbSerialPortLib.c
+  Font.h
+
+[Packages]
+  MdePkg/MdePkg.dec

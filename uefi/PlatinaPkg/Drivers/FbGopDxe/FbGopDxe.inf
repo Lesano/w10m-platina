@@ -1,0 +1,29 @@
+[Defines]
+  INF_VERSION    = 1.30
+  BASE_NAME      = FbGopDxe
+  FILE_GUID      = 9a3e5d71-0c4b-4e8a-b7f2-31d6c5a94e08
+  MODULE_TYPE    = DXE_DRIVER
+  VERSION_STRING = 1.0
+  ENTRY_POINT    = FbGopEntry
+
+[Sources]
+  FbGopDxe.c
+
+[Packages]
+  MdePkg/MdePkg.dec
+  MdeModulePkg/MdeModulePkg.dec
+
+[LibraryClasses]
+  UefiDriverEntryPoint
+  UefiBootServicesTableLib
+  BaseMemoryLib
+  MemoryAllocationLib
+  DebugLib
+  FrameBufferBltLib
+
+[Protocols]
+  gEfiGraphicsOutputProtocolGuid
+  gEfiDevicePathProtocolGuid
+
+[Depex]
+  TRUE
