@@ -347,18 +347,20 @@ static void reg_log_dword(const WCHAR *name, ULONG val) {
     reg_log_value(name, 4 /* REG_DWORD */, &val, sizeof(val));
 }
 
-/* ---- Sub-pixel HID logical coordinate space (4x = 0.25 px on 1080x1920 panel) ---- */
+/* ---- Sub-pixel HID logical coordinate space (4x = 0.25 px on 1080x2280 panel) ----
+ * O ecra do Windows e 1080x2280 (vem do GOP). O digitalizador tem de cobrir as 2280
+ * linhas todas, senao o Windows estica o toque e o fundo do ecra fica fora de alcance. */
 #define OP3_PANEL_WIDTH       1080U
-#define OP3_PANEL_HEIGHT      1920U
+#define OP3_PANEL_HEIGHT      2280U
 #define OP3_SUBPIXEL_SCALE    4U
 #define OP3_HID_WIDTH         (OP3_PANEL_WIDTH * OP3_SUBPIXEL_SCALE)   /* 4320 */
-#define OP3_HID_HEIGHT        (OP3_PANEL_HEIGHT * OP3_SUBPIXEL_SCALE)  /* 7680 */
+#define OP3_HID_HEIGHT        (OP3_PANEL_HEIGHT * OP3_SUBPIXEL_SCALE)  /* 9120 */
 #define OP3_HID_MAX_X         (OP3_HID_WIDTH - 1U)                     /* 4319 = 0x10DF */
-#define OP3_HID_MAX_Y         (OP3_HID_HEIGHT - 1U)                    /* 7679 = 0x1DFF */
+#define OP3_HID_MAX_Y         (OP3_HID_HEIGHT - 1U)                    /* 9119 = 0x239F */
 #define OP3_SUBPIXEL2X_MAX_X  ((OP3_PANEL_WIDTH * 2U) - 1U)            /* 2159 = 0x086F */
-#define OP3_SUBPIXEL2X_MAX_Y  ((OP3_PANEL_HEIGHT * 2U) - 1U)           /* 3839 = 0x0EFF */
+#define OP3_SUBPIXEL2X_MAX_Y  ((OP3_PANEL_HEIGHT * 2U) - 1U)           /* 4559 = 0x11CF */
 
-/* ---- Proven W10M HID Multi-Touch Report Descriptor (4x sub-pixel 4320x7680, 5.5" AMOLED) ----
+/* ---- Proven W10M HID Multi-Touch Report Descriptor (4x sub-pixel 4320x9120, 6.26" AMOLED) ----
  * Report ID 1 (10 bytes): [id=1, flags(tip|inrange), contact_id, x_lo, x_hi, y_lo, y_hi, scan_lo, scan_hi, count]
  * Report ID 2 (2 bytes, Feature): [id=2, max_contacts=10]
  */
@@ -393,8 +395,8 @@ static const UCHAR g_report_desc[] = {
     0x46, 0xAD, 0x02,   /*     Physical Maximum (685 = 6.85 cm) */
     0x81, 0x02,         /*     Input (Data, Var, Abs) */
     0x09, 0x31,         /*     Usage (Y) */
-    0x26, (UCHAR)(OP3_HID_MAX_Y & 0xFFU), (UCHAR)(OP3_HID_MAX_Y >> 8), /* Logical Maximum (7679) */
-    0x46, 0xC2, 0x04,   /*     Physical Maximum (1218 = 12.18 cm) */
+    0x26, (UCHAR)(OP3_HID_MAX_Y & 0xFFU), (UCHAR)(OP3_HID_MAX_Y >> 8), /* Logical Maximum (9119) */
+    0x46, 0xA7, 0x05,   /*     Physical Maximum (1447 = 14.47 cm) */
     0x81, 0x02,         /*     Input (Data, Var, Abs) */
     0xC0,               /*   End Collection */
     0x05, 0x0D,         /*   Usage Page (Digitizer) */
@@ -454,9 +456,11 @@ static const UCHAR g_key_desc[] = {
 #define REPORT_BYTES       10U
 #define IO_MOUSE_INCREMENT 6
 
-/* o Windows desenha nas linhas 128 a 2047 do ecra de 1080x2280 */
-#define WIN_TOP            128U
-#define WIN_HEIGHT         1920U
+/* o ecra do Windows e 1080x2280 inteiro; o toque cobre as 2280 linhas.
+ * (o uixmobile so pinta ate a linha 1919, deixando uma faixa preta em baixo, mas
+ *  o Windows faz o hit-test pela posicao no ecra, por isso o toque tem de ir ate 2280) */
+#define WIN_TOP            0U
+#define WIN_HEIGHT         2280U
 
 #define TLMM_PHYS(n)       (0x03900000ULL + 0x1000ULL * (n))
 /* PMIC pelo SPMI: so leituras, no canal de observacao */

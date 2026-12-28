@@ -10,9 +10,9 @@ typedef uint32_t ULONG;typedef uint16_t USHORT;typedef uint8_t UCHAR,BOOLEAN;typ
 #define REPORT_BYTES       10U
 #define IO_MOUSE_INCREMENT 6
 
-/* o Windows desenha nas linhas 128 a 2047 do ecra de 1080x2280 */
-#define WIN_TOP            128U
-#define WIN_HEIGHT         1920U
+/* o ecra do Windows e 1080x2280 inteiro; o toque cobre as 2280 linhas */
+#define WIN_TOP            0U
+#define WIN_HEIGHT         2280U
 
 #define TLMM_PHYS(n)       (0x03900000ULL + 0x1000ULL * (n))
 #define PIN_SDA            0
