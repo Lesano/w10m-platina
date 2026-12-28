@@ -8,6 +8,7 @@
 #include <Protocol/SimpleFileSystem.h>
 #include <Protocol/GraphicsOutput.h>
 #include <Protocol/DevicePath.h>
+#include <Library/ArmSmcLib.h>
 #include <Library/BaseLib.h>
 #include <Library/CacheMaintenanceLib.h>
 #include <Library/BaseMemoryLib.h>
@@ -1031,6 +1032,12 @@ PlatformBootManagerAfterConsole (
   gST->ConOut->ClearScreen (gST->ConOut);
   Print (L"\r\n\r\n\r\n\r\n  UEFI ARM32 no Xiaomi Mi 8 Lite\r\n\r\n");
   gBS->SetWatchdogTimer (0, 0, 0, NULL);
+  {
+    EFI_EVENT  Ev;
+
+    gBS->CreateEvent (EVT_SIGNAL_EXIT_BOOT_SERVICES, TPL_NOTIFY, OnExitBs, NULL, &Ev);
+  }
+
   SdPrepare ();
   Status = BootFromRamDisk ();
   Print (L"\r\n  Resultado: %r\r\n\r\n", Status);
