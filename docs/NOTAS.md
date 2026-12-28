@@ -50,6 +50,9 @@ Estado em 2026-12-28. "Confirmado" quer dizer visto no telemóvel.
 - EDID/tamanho para 2280: 120x253 mm no EDID, 68x144 mm no `PhysicalDisplaySizeOverride` dá 250% (64x135 dá 300%). Relógio do EDID 167,04 MHz, limite subido de 150 para 170.
 - Ideias por tentar para tirar a faixa: política de integridade (SiPolicy/TestSigning) que aceite a DLL alterada; ou descobrir outro valor que separe a área de desenho da escolha de recursos.
 
-## Toque e entalhe no ecrã inteiro (por fazer)
-1. No `pltouch.c` e `simulacao/chip.inc`: `WIN_TOP` 0, `WIN_HEIGHT` 2280 e o máximo de Y do descritor HID.
-2. O entalhe no topo e os cantos redondos tapam parte da imagem: talvez começar na linha 128 (1080x2152) fique melhor.
+## Toque no ecrã inteiro
+- Confirmado: `WIN_TOP` 0, `WIN_HEIGHT` 2280, descritor HID com Y máximo 9119 (`pltouch.c` e `simulacao/chip.inc`). O toque acerta em todo o ecrã, incluindo o botão Next do OOBE.
+- Cuidado: o ecrã do Windows é 1080x2280 (vem do GOP), não 1920. Se o digitalizador disser 1920, o Windows estica o toque e o fundo do ecrã fica fora de alcance — foi o que fez parecer o sistema «preso na parte dos apps» (era o Next que não respondia, não falta de núcleos).
+
+## Entalhe no ecrã inteiro (por fazer)
+- O entalhe no topo e os cantos redondos tapam parte da imagem: talvez começar na linha 128 (1080x2152) fique melhor. A faixa preta de baixo (ver acima) continua por resolver.
